@@ -1,0 +1,115 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "Ployz",
+  "projectDescription": "A primitive orchestration core for small clusters that turns infrastructure operations — deploy, migrate, branch, promote, rollback — into explicit, atomic commands.",
+  "theme": "aspen",
+  "primaryColor": "#2563EB",
+  "lightColor": "#DBEAFE",
+  "darkColor": "#1E3A8A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/primitives",
+              "concepts/cluster-model",
+              "concepts/data-plane",
+              "concepts/storage"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/machines",
+              "operations/deploy",
+              "operations/branch-and-promote",
+              "operations/migrate",
+              "operations/rollback"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/daemon",
+              "configuration/networking",
+              "configuration/runtimes"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/coordination",
+              "architecture/routing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "CLI Reference",
+        "groups": [
+          {
+            "group": "ployzctl",
+            "pages": [
+              "cli/overview",
+              "cli/machine",
+              "cli/deploy",
+              "cli/branch",
+              "cli/migrate",
+              "cli/mesh",
+              "cli/image",
+              "cli/build"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Explicit, atomic cluster operations (no background reconcilers or autoscalers)",
+    "Single-command primitives: machine add/remove, deploy, branch, promote, rollback, migrate",
+    "WireGuard mesh networking with peer-to-peer cluster topology",
+    "ZFS-backed storage with instant clone, snapshot, and atomic transfer",
+    "NATS as the distributed control-plane substrate for coordination and state",
+    "Disposable control plane (ployzd) — daemon restarts never disrupt the data plane",
+    "Docker and host runtime support on macOS and Linux",
+    "Structured SDK and API surface for automation and agent-driven workflows"
+  ],
+  "publicApiSurface": [
+    "ployzctl machine add",
+    "ployzctl machine rm",
+    "ployzctl machine init",
+    "ployzctl machine update",
+    "ployzctl deploy",
+    "ployzctl branch apply",
+    "ployzctl branch promote",
+    "ployzctl migrate apply",
+    "ployzctl mesh join",
+    "ployzctl mesh create",
+    "ployzctl image push",
+    "ployzctl image distribute",
+    "ployzctl build local",
+    "ployzctl status",
+    "ployzctl doctor",
+    "ployzd run",
+    "ployzctl daemon install",
+    "SDK: Transport, StdioTransport, UnixSocketTransport",
+    "SDK: DaemonRequest / DaemonResponse",
+    "SDK: MachineAddOptions, MachineListPayload, MachineRemovePayload",
+    "SDK: DeployPreparePayload, DeployApplyPreparedRequest, DeployOptions",
+    "SDK: BranchNamespaceRequest, BranchNamespaceMode",
+    "SDK: MeshListPayload, MeshStatusPayload, MeshReadyPayload",
+    "SDK: ImagePushRequest, ImageDistributeRequest, ImageStatusPayload"
+  ]
+}

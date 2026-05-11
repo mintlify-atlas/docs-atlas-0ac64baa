@@ -1,133 +1,77 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "Ployz: cluster orchestration built on explicit primitives"
+description: "Ployz is a primitive orchestration core for small clusters. Deploy, migrate, branch, and roll back with single commands that complete or fail clearly."
 ---
 
-## Setting up
+Ployz turns cluster operations into explicit, atomic commands. Instead of writing manifests and waiting for reconcilers, you run `ployzctl deploy`, `ployzctl branch`, or `ployzctl migrate` — each command completes or fails cleanly, every time. Ployz targets clusters in the 1–200 node range: small enough to reason about end-to-end, large enough to matter.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Go from a fresh machine to a running cluster in under five minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Install ployzctl and the daemon on Linux or macOS.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Core Concepts" icon="layer-group" href="/concepts/primitives">
+    Understand what makes Ployz different from Kubernetes and other orchestrators.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="CLI Reference" icon="terminal" href="/cli/overview">
+    Every ployzctl command, flag, and option, documented with examples.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What Ployz does
 
-Everything you need to create world-class documentation.
+Ployz gives you a small set of strong operations — primitives — that compose into any workflow you need. There are no controllers, no autoscalers, and no background reconcilers silently rewriting cluster state.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Machine operations" icon="server" href="/operations/machines">
+    Add and remove machines. Drain workloads before removal.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Deploy" icon="arrow-up-from-bracket" href="/operations/deploy">
+    Deploy workloads from a manifest or inline flags. Preview before applying.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Branch & promote" icon="code-branch" href="/operations/branch-and-promote">
+    Fork an environment atomically for a PR, then promote it to production.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Migrate" icon="arrows-rotate" href="/operations/migrate">
+    Move a workload and its persistent state to a different machine.
   </Card>
-</Columns>
+</CardGroup>
 
-## Make your content agent ready
+## How it works
 
-Make your docs work for humans and AI agents alike.
+<Steps>
+  <Step title="Install ployz">
+    Run the one-line installer to get `ployzctl` and the `ployzd` daemon on your machine.
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
+    ```bash
+    curl -fsSL https://ployz.sh | bash -s -- install
+    ```
+  </Step>
+  <Step title="Create a cluster network">
+    Initialize a WireGuard mesh network that your machines will join.
 
-## Need inspiration?
+    ```bash
+    ployzctl mesh init my-cluster
+    ```
+  </Step>
+  <Step title="Add machines">
+    Provision additional machines into your cluster with a single command.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    ```bash
+    ployzctl machine add --network my-cluster user@192.168.1.10
+  ```
+  </Step>
+  <Step title="Deploy your first workload">
+    Deploy a container image to your cluster.
+
+    ```bash
+    ployzctl deploy -f deploy.toml
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Ployz runs on Linux and macOS. On macOS, the daemon uses the Docker runtime (Docker Desktop or OrbStack required). On Linux, you can use either the Docker or host runtime.
+</Note>

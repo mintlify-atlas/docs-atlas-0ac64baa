@@ -1,0 +1,356 @@
+---
+title: "ployzctl machine — manage cluster nodes"
+description: "Add, remove, inspect, and lifecycle-manage Ployz cluster nodes. Covers listing, RTT probing, initialization, storage promotion, invites, and machine state transitions."
+---
+
+The `machine` command is the primary surface for managing the physical and virtual nodes that make up a Ployz cluster. Each node is a peer — there is no master. Machine operations are explicit commands with visible preconditions and structured results. They do not trigger background reconciliation.
+
+```bash
+ployzctl machine <subcommand> [flags]
+```
+
+<Note>
+  All machine operations communicate with the running `ployzd` daemon over the local Unix socket. Ensure the daemon is running before issuing machine commands.
+</Note>
+
+## Subcommands
+
+<AccordionGroup>
+
+  <Accordion title="ls / list — list machines">
+
+    List all machines currently known to the cluster, including their lifecycle state, overlay IP, region, and role.
+
+    ```bash
+    ployzctl machine ls
+    ployzctl machine list
+    ```
+
+    The response includes each machine's ID, lifecycle, authority posture, region, region role, overlay IP, optional subnet, and creation timestamp. Use `--json` to get the full structured payload for scripting.
+
+    ```bash
+    ployzctl --json machine ls
+    ```
+
+  </Accordion>
+
+  <Accordion title="rtt — round-trip time between machines">
+
+    Probe round-trip latency between all machine pairs in the cluster. Reports median and standard deviation in milliseconds.
+
+    ```bash
+    ployzctl machine rtt
+    ```
+
+    Any reachability warnings (e.g., machines that could not be probed) are included in the `warnings` field of the response. Use `--json` to surface them in scripts.
+
+  </Accordion>
+
+  <Accordion title="init — initialize a remote machine">
+
+    Initialize a remote machine and join it to the cluster over SSH. The target must be reachable via SSH from the local machine. The daemon installs itself on the remote host and joins the named network.
+
+    ```bash
+    ployzctl machine init <target> --network <network-name> [flags]
+    ```
+
+    **Positional arguments**
+
+    <ParamField path="target" type="string" required>
+      SSH target for the remote machine, e.g. `user@host` or `192.168.1.10`.
+    </ParamField>
+
+    **Flags**
+
+    <ParamField path="--network" type="string" required>
+      Name of the mesh network the machine should join.
+    </ParamField>
+
+    <ParamField path="--runtime" type="docker | host">
+      Container runtime to configure on the remote machine. If omitted, the daemon uses its compiled default.
+    </ParamField>
+
+    <ParamField path="--service-mode" type="user | system">
+      Whether the daemon is installed as a user-level or system-level service on the remote machine.
+    </ParamField>
+
+    <ParamField path="--install-source" type="release | git">
+      Source to install the daemon from. `release` pulls a published release artifact; `git` builds from source.
+    </ParamField>
+
+    <ParamField path="--install-version" type="string">
+      Version string to install when using `--install-source release`.
+    </ParamField>
+
+    <ParamField path="--install-git-url" type="string">
+      Git repository URL to clone when using `--install-source git`.
+    </ParamField>
+
+    <ParamField path="--install-git-ref" type="string">
+      Git ref (branch, tag, or commit SHA) to check out when using `--install-source git`.
+    </ParamField>
+
+  </Accordion>
+
+  <Accordion title="add — add machines to the cluster">
+
+    Add one or more already-running machines to the cluster. The targets must already have `ployzd` installed and running. Unlike `init`, `add` does not SSH in to install the daemon.
+
+    ```bash
+    ployzctl machine add [flags] <target> [<target>...]
+    ```
+
+    **Positional arguments**
+
+    <ParamField path="targets" type="string[]" required>
+      One or more machine targets to add. At least one target is required.
+    </ParamField>
+
+    **Flags**
+
+    <ParamField path="--identity" type="PATH">
+      Path to an SSH private key file to use when connecting to the target machines.
+    </ParamField>
+
+    <ParamField path="--runtime" type="docker | host">
+      Container runtime target for the machines being added.
+    </ParamField>
+
+    <ParamField path="--service-mode" type="user | system">
+      Service installation mode for the machines being added.
+    </ParamField>
+
+    <ParamField path="--install-source" type="release | git">
+      Installation source. `release` uses a published artifact; `git` builds from source.
+    </ParamField>
+
+    <ParamField path="--install-version" type="string">
+      Version to install when `--install-source release` is set.
+    </ParamField>
+
+    <ParamField path="--install-git-url" type="string">
+      Git repository URL when `--install-source git` is set.
+    </ParamField>
+
+    <ParamField path="--install-git-ref" type="string">
+      Git ref to check out when `--install-source git` is set.
+    </ParamField>
+
+    The response reports which machines joined successfully, which are awaiting self-publication, and which failed at each stage (preflight, join, self-record, ready, enable).
+
+  </Accordion>
+
+  <Accordion title="storage promote — promote machines to storage role">
+
+    Promote one or more machines to the storage role, configuring them to participate in the replicated NATS control-plane store. This is an irreversible role assignment.
+
+    ```bash
+    ployzctl machine storage promote [--replicas <n>] <machine-id> [<machine-id>...]
+    ```
+
+    **Positional arguments**
+
+    <ParamField path="targets" type="string[]" required>
+      One or more machine IDs to promote. At least one is required.
+    </ParamField>
+
+    **Flags**
+
+    <ParamField path="--replicas" type="number" default="3">
+      The target replica count for the storage cluster after promotion.
+    </ParamField>
+
+    <Warning>
+      Promoting a machine to the storage role grants it access to all cluster-private material stored in NATS, including TLS keys and invite tokens. Only promote machines you control and trust.
+    </Warning>
+
+  </Accordion>
+
+  <Accordion title="update — update machine daemon versions">
+
+    Update the `ployzd` daemon on one or more machines. If no machine IDs are provided, all machines in the cluster are updated.
+
+    ```bash
+    ployzctl machine update [--version <version>] [<machine-id>...]
+    ```
+
+    **Positional arguments**
+
+    <ParamField path="machine-id" type="string[]">
+      Zero or more machine IDs to update. If omitted, all cluster machines are targeted.
+    </ParamField>
+
+    **Flags**
+
+    <ParamField path="--version" type="string" default="latest">
+      The daemon version to install on targeted machines.
+    </ParamField>
+
+    The response lists updated machines and any failures, each with the machine ID, version, and a message.
+
+  </Accordion>
+
+  <Accordion title="activate — activate a machine">
+
+    Transition a machine from standby or drained state back to active. The machine begins accepting workload placements again.
+
+    ```bash
+    ployzctl machine activate <target>
+    ```
+
+    <ParamField path="target" type="string" required>
+      Machine ID or address of the machine to activate.
+    </ParamField>
+
+  </Accordion>
+
+  <Accordion title="drain — drain workloads off a machine">
+
+    Signal that a machine should stop receiving new workload placements and transition existing workloads away. Use this before maintenance or removal.
+
+    ```bash
+    ployzctl machine drain <target>
+    ```
+
+    <ParamField path="target" type="string" required>
+      Machine ID or address of the machine to drain.
+    </ParamField>
+
+    <Tip>
+      Run `ployzctl machine ls` after draining to confirm the machine has reached the drained lifecycle state before proceeding with removal or maintenance.
+    </Tip>
+
+  </Accordion>
+
+  <Accordion title="standby — put a machine in standby">
+
+    Put a machine into standby mode. A machine in standby remains in the cluster membership but does not accept new workload placements.
+
+    ```bash
+    ployzctl machine standby <target> [--force]
+    ```
+
+    <ParamField path="target" type="string" required>
+      Machine ID or address of the machine to put in standby.
+    </ParamField>
+
+    <ParamField path="--force" type="boolean">
+      Force the standby transition without waiting for workloads to migrate away.
+    </ParamField>
+
+  </Accordion>
+
+  <Accordion title="rm — remove a machine">
+
+    Remove a machine from the cluster. By default, the daemon attempts to perform online cleanup (draining workloads, transferring state) before removing the membership record.
+
+    ```bash
+    ployzctl machine rm <id> [--force]
+    ```
+
+    <ParamField path="id" type="string" required>
+      ID of the machine to remove.
+    </ParamField>
+
+    <ParamField path="--force" type="boolean">
+      Skip online target cleanup and remove only the membership record from the cluster store. Use when the machine is unreachable or already destroyed.
+    </ParamField>
+
+    <Warning>
+      `--force` skips workload migration and state transfer. Any persistent volumes on the machine will be lost. Drain and migrate workloads first if their data matters.
+    </Warning>
+
+  </Accordion>
+
+</AccordionGroup>
+
+## Invite subcommands
+
+Invite tokens allow a machine to join a cluster without direct SSH access from the coordinator. The inviting machine creates a token with a TTL; the joining machine imports it.
+
+<AccordionGroup>
+
+  <Accordion title="invite create — create an invite token">
+
+    Create a new invite token that a machine can use to join the cluster.
+
+    ```bash
+    ployzctl machine invite create [--ttl-secs <seconds>]
+    ```
+
+    <ParamField path="--ttl-secs" type="number" default="600">
+      Time-to-live for the invite token in seconds. The token cannot be used after it expires.
+    </ParamField>
+
+  </Accordion>
+
+  <Accordion title="invite list — list pending invites">
+
+    List all pending invite tokens, including their IDs, expiry times, status, and which machine consumed them (if any).
+
+    ```bash
+    ployzctl machine invite list
+    ```
+
+  </Accordion>
+
+  <Accordion title="invite revoke — revoke an invite">
+
+    Revoke a pending invite token, preventing it from being used even if it has not yet expired.
+
+    ```bash
+    ployzctl machine invite revoke <invite-id>
+    ```
+
+    <ParamField path="invite-id" type="string" required>
+      ID of the invite token to revoke.
+    </ParamField>
+
+  </Accordion>
+
+  <Accordion title="invite import — import an invite token">
+
+    Import an invite token on the joining machine. This causes the local daemon to use the token to join the cluster.
+
+    ```bash
+    ployzctl machine invite import --token <token>
+    ```
+
+    <ParamField path="--token" type="string" required>
+      The invite token string to import. Obtain this from `invite create` on the coordinator machine.
+    </ParamField>
+
+  </Accordion>
+
+</AccordionGroup>
+
+## Examples
+
+```bash
+# List all machines
+ployzctl machine ls
+
+# Initialize a remote machine and join it to the 'prod' network
+ployzctl machine init ubuntu@10.0.1.5 --network prod --runtime docker
+
+# Add a machine that already has ployzd running
+ployzctl machine add --identity ~/.ssh/id_ed25519 10.0.1.6
+
+# Promote two machines to storage role with 3 replicas
+ployzctl machine storage promote --replicas 3 machine-a machine-b machine-c
+
+# Update all machines to the latest daemon version
+ployzctl machine update
+
+# Drain a machine before maintenance
+ployzctl machine drain machine-a
+
+# Force-remove an unreachable machine
+ployzctl machine rm machine-a --force
+
+# Create a 10-minute invite token
+ployzctl machine invite create --ttl-secs 600
+
+# Import an invite token on the joining machine
+ployzctl machine invite import --token eyJ...
+```

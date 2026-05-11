@@ -1,81 +1,175 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with Ployz: deploy your first workload"
+description: "Install Ployz, initialize a mesh, add a machine, deploy a workload, and verify it is running — from zero to a live cluster in under five minutes."
 ---
 
-## Get started in three steps
+This guide takes you from a fresh machine to a running Ployz cluster with a deployed workload. You will install the CLI and daemon, initialize a mesh network, add a node, deploy an application, and confirm it is serving traffic. The entire sequence runs in under five minutes on a supported machine.
 
-Get your documentation site running locally and make your first customization.
+<Info>
+Ployz runs on Linux (x86\_64 and aarch64) and macOS (x86\_64 and Apple Silicon). On macOS, Docker Desktop or OrbStack must be running before you start — Ployz uses Docker as its container runtime on macOS.
+</Info>
 
-### Step 1: Set up your local environment
+<Steps>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Step title="Install Ployz">
 
-### Step 2: Deploy your changes
+Run the one-line installer. It detects your platform, downloads the latest release, installs the binaries to `~/.local/bin`, and registers the daemon as a user service.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+```bash
+curl -fsSL https://ployz.sh | bash
+```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+The installer prints a summary of what it installed and where. When it finishes, confirm the daemon is running:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+```bash
+ployzctl status
+```
 
-### Step 3: Go live
+Expected output:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+```text
+daemon: running
+runtime: docker          # macOS default
+socket: /tmp/ployz/ployzd.sock
+```
+
+<Note>
+If `ployzctl` is not found after install, add `~/.local/bin` to your `PATH`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Add this line to your shell profile (`~/.bashrc`, `~/.zshrc`, etc.) to make it permanent.
+</Note>
+</Step>
+
+<Step title="Initialize a mesh">
+
+A mesh is the WireGuard overlay network that connects your cluster nodes. Initialize one on this machine and give it a name that identifies the cluster.
+
+```bash
+ployzctl mesh init my-cluster
+```
+
+This command generates a WireGuard key pair for this node, starts the overlay interface, initializes NATS as the cluster state substrate, and prints the join token other machines will use to enter the mesh.
+
+```text
+mesh initialized: my-cluster
+node id:   node_01jx...
+overlay:   10.101.0.1/24
+join token: ployz-join-...
+```
+
+Save the join token. You will pass it to `machine add` when joining additional nodes.
+</Step>
+
+<Step title="Add a machine">
+
+To add a second machine to the cluster, run `machine add` from the first machine. Pass the SSH address of the new node as a positional argument. Ployz SSHs in, installs the daemon if needed, joins it to the mesh, and verifies reachability.
+
+```bash
+ployzctl machine add --network my-cluster user@203.0.113.42
+```
+
+Expected output:
+
+```text
+machine added: node_02jx...
+  address:  203.0.113.42
+  overlay:  10.101.0.2/24
+  status:   active
+```
+
+Confirm both machines appear in the cluster:
+
+```bash
+ployzctl machine ls
+```
+
+```text
+ID             REGION  ROLE        STATUS
+node_01jx...   local   active      running
+node_02jx...   -       active      running
+```
+</Step>
+
+<Step title="Deploy a workload">
+
+Deploy a container image to the cluster using `deploy service`. Provide a service name, the image, the namespace, and the port mapping.
+
+```bash
+ployzctl deploy service web \
+  --image nginx:alpine \
+  --namespace default \
+  --publish 80:80
+```
+
+Ployz moves through visible phases — plan, apply, commit — and reports each one. The deploy completes or fails cleanly. When the command returns, the workload is either live or the deploy has failed with a clear error.
+
+<Note>
+Each deploy is atomic. The routing flip to the new instance only happens after the durable commit point. If something goes wrong before commit, the previous version keeps serving traffic and you can retry safely.
+</Note>
+</Step>
+
+<Step title="Verify the workload">
+
+Check that all machines and workloads are running:
+
+```bash
+ployzctl status
+```
+
+```text
+daemon: running
+runtime: docker
+socket: /tmp/ployz/ployzd.sock
+```
+
+To inspect what is deployed in a namespace, preview the current state against your manifest:
+
+```bash
+ployzctl deploy preview -f deploy.toml
+```
+
+Make a request to the workload through its cluster-internal address (requires being on the overlay network):
+
+```bash
+curl http://web.default.cluster.local
+```
+</Step>
+
+<Step title="Branch for a PR environment (optional)">
+
+To create an isolated environment for a pull request, branch the namespace. Services are copied by default; volumes start fresh.
+
+```bash
+ployzctl branch apply default pr-42 \
+  --service-mode branch \
+  --volume-mode fresh
+```
+
+Deploy the PR build into the branched namespace:
+
+```bash
+ployzctl deploy service web \
+  --image nginx:alpine \
+  --namespace pr-42 \
+  --publish 80:80
+```
+
+When done, the branch namespace can be removed with another deploy targeting that namespace.
+</Step>
+
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Installation details" icon="download" href="/installation">
+    Manual install, building from source, platform notes, and daemon configuration options.
+  </Card>
+  <Card title="What is Ployz?" icon="book-open" href="/introduction">
+    Understand the primitives-not-policies philosophy and how Ployz compares to Kubernetes.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
